@@ -1,6 +1,6 @@
-const CACHE='exercise-journal-shell-v1.9.10';
+const CACHE='exercise-journal-shell-v2.0.0';
 const ROOT=new URL('./',self.location.href);
-const SHELL=['index.html','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png'].map(x=>new URL(x,ROOT).href);
+const SHELL=['index.html','manifest.json','icon-192.png','icon-512.png','apple-touch-icon.png','analytics.js','analytics-ui.js','analytics.css'].map(x=>new URL(x,ROOT).href);
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(SHELL))));
 self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('exercise-journal-shell-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
 self.addEventListener('message',e=>{if(e.data?.type==='SKIP_WAITING')self.skipWaiting()});
