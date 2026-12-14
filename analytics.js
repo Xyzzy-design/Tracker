@@ -27,6 +27,7 @@ const JournalAnalytics = (() => {
     'Dumbbell Rear Delt Fly':['Posterior deltoids','Upper/middle back'],
     'Cable Face Pull':['Posterior deltoids|Upper/middle back',''],
     'Machine Lat Row':['Lats','Upper/middle back|Biceps|Posterior deltoids'],
+    'Lat Row':['Lats','Upper/middle back|Biceps|Posterior deltoids'],
     'Chest-Supported Dumbbell Row':['Lats|Upper/middle back','Posterior deltoids|Biceps'],
     'Single-Arm Dumbbell Row':['Lats|Upper/middle back','Posterior deltoids|Biceps|Obliques'],
     'Lat Pulldown':['Lats','Biceps|Upper/middle back'],
