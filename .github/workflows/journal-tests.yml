@@ -1,0 +1,25 @@
+name: Journal regression tests
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  journal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node tests/analytics.test.js
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/sync.test.cjs
+      - name: Upgrade the V2.0.3 shell with a synthetic journal
+        run: |
+          git show 71dc3c42190ab0f09fd301a44e5dc04a083c0af8:index.html > "$RUNNER_TEMP/previous.html"
+          git show 71dc3c42190ab0f09fd301a44e5dc04a083c0af8:sw.js > "$RUNNER_TEMP/previous.js"
+          node tests/upgrade.test.cjs "$RUNNER_TEMP/previous.html" "$RUNNER_TEMP/previous.js"

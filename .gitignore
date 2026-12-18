@@ -1,0 +1,10 @@
+.DS_Store
+node_modules/
+__pycache__/
+exercise-journal-*.json
+sync-diagnostics*.json
+revision-*.json
+*.csv
+*.zip
+test-results/
+playwright-report/
