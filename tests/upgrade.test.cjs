@@ -13,7 +13,7 @@ const historical=fixturePath?JSON.parse(fs.readFileSync(fixturePath,'utf8')):{
  ]}]
 };
 const version=fs.readFileSync(path.join(root,'sw.js'),'utf8').match(/shell-v([\d.]+)/)[1];
-const runtime=new Set(['index.html','sw.js','manifest.json','analytics.js','analytics-ui.js','analytics.css','icon-192.png','icon-512.png','apple-touch-icon.png']);
+const runtime=new Set(['index.html','sw.js','manifest.json','analytics.js','analytics-ui.js','history.js','analytics.css','icon-192.png','icon-512.png','apple-touch-icon.png']);
 const mime={html:'text/html',js:'text/javascript',css:'text/css',json:'application/json',png:'image/png'};
 let previous=true;
 const server=http.createServer((req,res)=>{
@@ -55,7 +55,7 @@ const run=async()=>{
   await page.waitForFunction(v=>document.querySelector('.header-title').textContent.includes(v),version);
   assert.deepEqual(await snapshot(),before);
   const assets=await page.evaluate(async v=>{const cache=await caches.open('exercise-journal-shell-v'+v);return (await cache.keys()).map(r=>new URL(r.url).pathname)},version);
-  for(const file of ['index.html','analytics.js','analytics-ui.js','analytics.css'])assert(assets.includes('/'+file));
+  for(const file of ['index.html','analytics.js','analytics-ui.js','history.js','analytics.css'])assert(assets.includes('/'+file));
   await context.setOffline(true);
   await page.reload();
   await page.locator('[data-tab=progress]').click();
@@ -104,9 +104,50 @@ const run=async()=>{
   await page.locator('#cNew').click();
   await page.locator('#cDuration').fill('20');await page.locator('#cSave').click();
   await page.locator('[data-tab=history]').click();
-  assert(await page.locator('#records details').count()>0);
+  const historyBefore=await snapshot();
+  await context.setOffline(true);
+  const cards=page.locator('#records .h-record');
+  assert.equal(await page.locator('#hMonth').inputValue(),'2026-12');
+  assert.match(await cards.first().textContent(),/1\/2 planned sets/);
+  await cards.first().locator('summary').first().click();
+  assert.match(await cards.first().textContent(),/45 lb × 10/);
+  assert.match(await cards.first().textContent(),/1 remaining/);
+  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+  if(process.env.HISTORY_PREVIEW)await page.screenshot({path:process.env.HISTORY_PREVIEW});
+  await page.locator('#hFilter').click();
+  await page.locator('#hStatus').selectOption('Incomplete');
+  assert.equal(await cards.count(),2); // Partial workout and saved warm-up only.
+  assert.match(await cards.last().textContent(),/0\/19 planned sets/);
+  await page.locator('#hReset').click();
+  await page.locator('#hKinds').getByText('Cardio').click();
+  assert(await cards.count()>=1);
+  await page.locator('#hKinds').getByText('All').click();
+  await page.locator('#hPrev').click();
+  assert.equal(await page.locator('#hMonth').inputValue(),'2026-11');
+  if(!fixturePath){
+   assert.deepEqual(await cards.evaluateAll(all=>all.map(d=>d.dataset.key)),['c_test','w_2026-11-03_Tuesday']);
+   assert(!/planned sets/.test(await cards.last().textContent()));
+  }
+  await page.locator('#hFrom').fill('2026-12-11');
+  await page.locator('#hTo').fill('2026-12-11');
+  assert.equal(await cards.count(),1);
+  await page.locator('#hReset').click();
+  assert.deepEqual(await snapshot(),historyBefore,'Reviewing History must not write storage');
+  await cards.first().locator('summary').first().click();
+  await context.setOffline(false);
+  await cards.first().getByText('Edit',{exact:true}).click();
+  assert.equal(await page.locator('#date').inputValue(),'2026-12-11');
   await page.locator('[data-tab=more]').click();
   await page.locator('[data-tab=pool]').click();
+  await page.evaluate(()=>{
+   db.custom.exercise_Synthetic={name:'Synthetic',category:'Other',spec:['Synthetic',3,8,12,'load','']};
+   renderPool();
+  });
+  await page.locator('#poolSearch').fill('Synthetic');
+  await page.locator('#poolList').getByText('Synthetic',{exact:true}).click();
+  await page.getByText('Muscle assignments',{exact:true}).click();
+  await page.locator('[data-muscle=primary]').selectOption('Lateral deltoids');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('liftlog.v1')).custom.exercise_Synthetic.primary),'Lateral deltoids');
   await page.locator('#poolSearch').fill('Lat Row');
   assert.match(await page.locator('#poolList').textContent(),/Lat Row/);
   await page.locator('[data-tab=more]').click();
@@ -117,6 +158,7 @@ const run=async()=>{
   assert.match(await page.locator('#planList').textContent(),/Lat Row/);
   const order=()=>page.locator('[data-plan-group=work] .plan-drag').evaluateAll(a=>a.map(b=>b.getAttribute('aria-label')));
   const initial=await order();
+  assert.equal(await page.evaluate(()=>db.custom.plan_Friday.effectiveFrom),'2026-12-04');
   const handles=page.locator('[data-plan-group=work] .plan-drag');
   await handles.first().press('ArrowDown');
   assert.deepEqual(await order(),[initial[1],initial[0],...initial.slice(2)]);

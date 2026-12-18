@@ -143,4 +143,20 @@ if(benchmark.historical){
  assert.equal(JSON.stringify(fixture),before);
  console.log('Historical independent reference matched: '+JSON.stringify({saved:q.strengthSaved,eligible:r.strength.length,cardio:r.cardio.length,sets:r.sets,reps,plans:b.planCount,durations:b.durationCount,unknownUnits:q.unknownLoadUnits,mappedExercises:r.data.exerciseSessions.size,comparableExercises:[...r.data.exerciseSessions].filter(([,history])=>['lb','kg'].some(u=>A.progression(history,'e1rm',u).comparable>=6)||history.some(s=>s.sets.some(t=>t.mode==='body'))&&A.progression(history,'reps','recorded').comparable>=6).length,prs:r.prs.length,drafts:q.drafts,archives:q.archives,duplicate:q.duplicates}));
 }
-console.log('Analytics analytical benchmarks and boundary tests passed.');
+
+
+const steady=strengthTrend(100);
+assert(A.insights(steady).some(i=>i.rule==='plateau'));
+assert(!A.insights(strengthTrend(100,5)).some(i=>i.rule==='plateau'));
+const custom='Cable side raise';
+const mapped=data(['2026-02-03','2026-02-10'].map(date=>workout(date,[exercise(custom,sets(2))],'Tuesday',
+ {planSnapshot:{work:[[custom,2],[chest,3]]}})));
+mapped.custom={['exercise_'+custom]:{name:custom,primary:'Lateral deltoids',secondary:'Triceps'}};
+const customReport=report(mapped);
+assert.equal(customReport.muscle.get('Shoulders').direct,4);
+assert.equal(customReport.muscle.get('Triceps').secondary,4);
+assert(!customReport.data.quality.unknownExercises.has(custom));
+assert(A.insights(customReport).some(i=>i.rule==='skips'));
+assert(A.insights(customReport).some(i=>i.rule==='balance'));
+assert(report(data(mapped.sessions)).data.quality.unknownExercises.has(custom));
+console.log('Analytics benchmarks, insights and boundary tests passed.');

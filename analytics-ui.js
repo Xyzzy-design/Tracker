@@ -109,6 +109,16 @@ const AnalyticsView = (() => {
     ])+(q.unknownExercises.size?noData('Unmapped: '+[...q.unknownExercises].join(', ')):'')+
       noData('Saved local workouts count before sync. Drafts, conflict archives and warm-ups are outside totals. Sync status reflects current app indicators.'));
   }
+  function weeklySummary(r){
+    const w=r.weekly.at(-1);
+    if(!w)return '';
+    const from=w.start<r.r.start?r.r.start:w.start;
+    const credit=A.sum(w.covered.map(p=>p.credit)),target=A.sum(w.covered.map(p=>p.planned));
+    const cardio=A.sum(r.cardio.filter(c=>c.date>=from).map(c=>c.duration));
+    return '<p><strong>'+from+' – '+r.r.end+'</strong><br>'+w.actual.length+' strength sessions · '+w.sets+' sets · '+
+      min(cardio)+' cardio · '+r.prs.filter(p=>p.date>=from).length+' PRs'+
+      (target?'<br>'+credit+'/'+target+' planned sets in '+w.covered.length+' sessions with saved plans':'')+'</p>';
+  }
   function overview(r,observations){
     const title=r.scheduleVerified?'Training adherence':'Current-schedule comparison';
     return heading('Overview',grid(
@@ -119,7 +129,7 @@ const AnalyticsView = (() => {
       metric('New PR events',r.prs.length,count(r.prs,'name')+' exercises'),
       metric('Cardio time',min(r.cardioTotals.seconds),r.cardio.length+' sessions')
     )+`<div class="analytics-actions">${action('Strength','Explore strength')}${action('Consistency','View training calendar')}</div>`)
-      +heading('Weekly training',`<div class="analytics-columns">${chart('Completed working sets','sets',weekRows(r),undefined,null,'bar')}${planChart(r)}</div>`
+      +heading('Weekly training',weeklySummary(r)+`<div class="analytics-columns">${chart('Completed working sets','sets',weekRows(r),undefined,null,'bar')}${planChart(r)}</div>`
       +noData('Partial weeks and session snapshot coverage are labeled. A snapshot establishes the plan for that workout.'))
       +heading('Recent insights',insightCards(observations.slice(0,A.config.highlights)))+quality(r);
   }
@@ -175,9 +185,9 @@ const AnalyticsView = (() => {
       +(r.prs.length?details('All period PRs',r.prs.slice().reverse().map(p=>`<div class="analytics-pr"><strong>${enc(p.name)}</strong>${prTable(p)}</div>`).join('')):''));
   }
   function muscleDashboard(r,state,plans){
-    const historical=A.plannedMuscles(r.strength.map(s=>s.plan).filter(Boolean));
-    const covered=A.muscles(r.strength.filter(s=>s.plan));
-    const reference=A.plannedMuscles(plans.map(A.planMap).filter(Boolean));
+    const historical=A.plannedMuscles(r.strength.map(s=>s.plan).filter(Boolean),r.data.customGroups);
+    const covered=A.muscles(r.strength.filter(s=>s.plan),r.data.customGroups);
+    const reference=A.plannedMuscles(plans.map(A.planMap).filter(Boolean),r.data.customGroups);
     const rows=(groups)=>groups.map(name=>{
       const row=r.muscle.get(name);
       return [name+(A.priorities.has(name)?' · Priority':''),row?.direct||0,row?.secondary||0,
@@ -187,7 +197,7 @@ const AnalyticsView = (() => {
     const groups=Object.keys(A.taxonomy),all=[...groups,...Object.values(A.taxonomy).flat()];
     const headers=['Muscle','Direct','Secondary','Direct days','Secondary days','Covered actual / plan','Current weekly reference'];
     const weekly=r.weekly.map(w=>{
-      const m=A.muscles(w.actual).get(state.muscle);
+      const m=A.muscles(w.actual,r.data.customGroups).get(state.muscle);
       return {date:w.start,label:weekLabel(w),value:m?.direct||0,secondary:m?.secondary||0};
     });
     return heading('Muscle volume',table(headers,rows(groups))
@@ -236,6 +246,14 @@ const AnalyticsView = (() => {
     const plans=covered.map(({date,routine,result})=>details(date+' · '+routine+' · '+pc(result.ratio),table(['Exercise','Planned','Actual','Credited'],
       [...result.rows.map(row=>[row.name,row.target,row.actual,row.credit]),...result.extras.map(e=>[e.name+' · Extra',0,e.sets,0])])
       +noData(result.skipped.length+' skipped exercises · '+result.extraSets+' sets outside the credited target.'))).join('');
+    const changes=[],last=new Map();
+    for(const session of r.strength){
+      if(!session.plan)continue;
+      const signature=JSON.stringify([session.effectiveFrom,...session.plan]);
+      if(last.get(session.routine)===signature)continue;
+      last.set(session.routine,signature);
+      changes.push([session.date,session.routine+(session.effectiveFrom?' · plan dated '+session.effectiveFrom:''),[...session.plan].map(([name,n])=>name+' × '+n).join(' · ')]);
+    }
     const durRows=r.strength.filter(s=>state.routine==='All'||s.routine===state.routine).map(s=>({date:s.date,value:s.duration===null?null:s.duration/60}));
     const routineRows=['Tuesday','Friday','Sunday'].map(name=>{const v=A.duration(r.strength.filter(s=>s.routine===name));return [name,min(v.mean),v.count,'60 min '+(name==='Sunday'?'reference':'target')]});
     return heading('Training consistency',grid(metric('Strength training days',count(r.strength,'date')),metric('Cardio training days',count(r.cardio,'date')),
@@ -248,6 +266,7 @@ const AnalyticsView = (() => {
         metric('Credited sets',totals.credit),metric('Working-set completion',pc(totals.credit/totals.planned)),
         metric('Exercise completion',pc(totals.performed/totals.exercises)),metric('Extra sets · covered',totals.extraSets))+plans
         :noData('Historical plan completion is unavailable for this period.'))
+      +(changes.length?details('Plan changes seen in saved workouts',table(['First seen in range','Routine','Prescribed sets'],changes)):'')
       +planChart(r)+details('Current plan reference for sessions without a historical plan',
         table(['Date / routine','Actual sets','Current reference sets','Credited against current reference'],r.strength.filter(s=>!s.plan).map(s=>{
           const p=A.planCompletion(s,A.planMap(currentPlan(s.routine)));

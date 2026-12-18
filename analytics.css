@@ -50,3 +50,36 @@
  .analytics-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}
  .analytics-columns{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
+
+/* History uses the same theme tokens as the workout cards. */
+.h-top,.h-title,.h-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.h-top h2{margin:0}
+#hKinds,.h-month,#hOptions,.h-sets{display:grid;gap:6px;margin-top:12px;grid-template-columns:repeat(3,minmax(0,1fr))}
+#history button,#history input,#history select{min-height:44px;min-width:0;padding:6px 9px}
+#hKinds button[aria-pressed=true]{color:white;background:var(--accent);border-color:var(--accent)}
+.h-month{grid-template-columns:44px minmax(0,1fr) 44px}
+.h-month button{font-size:22px;line-height:1}
+#hMonth{width:100%;text-align:center;font-weight:650}
+#hOptions[hidden]{display:none}
+#hOptions{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center}
+#hOptions label{min-width:0;font-size:13px}
+#hOptions input,#hOptions select{width:100%;max-width:100%}
+#hStats,.h-meta,.h-sets small{display:block;color:var(--muted);font-size:13px}
+#hStats{text-align:center;margin:12px 0}
+#records h3{font-size:14px;margin:20px 0 6px}
+#records .h-record{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow-wrap:anywhere;padding:0}
+#records .h-record>summary{list-style:none;padding:12px;cursor:pointer;color:inherit}
+.h-record>summary::-webkit-details-marker{display:none}
+.h-title strong:after{content:' ›';color:var(--accent)}
+.h-record[open] .h-title strong:after{content:' ⌄'}
+.h-state{white-space:nowrap;color:var(--muted);font-size:12px;font-weight:650}
+.h-state:before{content:'● ';font-size:10px}
+.h-state[data-state=Synced]{color:#087650}
+.h-state[data-state=Pending]{color:#925000}
+.h-state[data-state=Unsaved],.h-state[data-state=Error]{color:#b32735}
+.h-body{padding:0 12px 12px;border-top:1px solid var(--line)}
+.h-body p{white-space:pre-wrap}
+.h-lift{padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.h-sets{margin-top:5px;font-variant-numeric:tabular-nums}
+.h-sets>div{background:var(--bg);border-radius:7px;padding:5px;font-size:13px}
+.h-actions{margin-top:12px}

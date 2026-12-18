@@ -112,6 +112,11 @@ const JournalAnalytics = (() => {
     return map;
   }
   function normalize(db,options={}){
+    const customGroups=new Map();
+    for(const [key,e] of Object.entries(db.custom||{})){
+      if(!key.startsWith('exercise_')||!e?.name||known(canonical(e.name))||!Object.hasOwn(parents,e.primary))continue;
+      customGroups.set(canonical(e.name),[e.primary,e.secondary!==e.primary&&Object.hasOwn(parents,e.secondary)?e.secondary:'']);
+    }
     const quality={strengthSaved:list(db.sessions).length,cardioSaved:list(db.cardio).length,invalidStrength:0,invalidCardio:0,
       incompleteSets:0,invalidReps:0,timedSets:0,missingLoad:0,invalidLoad:0,unknownLoadUnits:0,unknownDistanceUnits:0,
       bodyweight:0,ambiguousBodyweightLoad:0,duplicates:0,identityCollisions:0,
@@ -163,13 +168,14 @@ const JournalAnalytics = (() => {
           sets.push({index,reps,load,unit:loadUnit,mode,unweighted,rir:nonnegative(item.rir)});
         }
         if(!sets.length)continue;
-        if(!known(name))quality.unknownExercises.add(name);
+        if(!known(name)&&!customGroups.has(name))quality.unknownExercises.add(name);
         if(!actual.has(name))actual.set(name,[]);
         actual.get(name).push(...sets);
         occurrences.push({name,mode,sets});
       }
       if(!occurrences.length){quality.invalidStrength++;continue}
-      const workout={id,date:raw.date,routine:raw.day,duration:positive(raw.durationSeconds),actual,occurrences,
+      const workout={id,date:raw.date,routine:raw.day,
+        effectiveFrom:validDate(raw.planSnapshot?.effectiveFrom)?raw.planSnapshot.effectiveFrom:null,duration:positive(raw.durationSeconds),actual,occurrences,
         count:sum(occurrences.map(e=>e.sets.length)),plan:planMap(raw.planSnapshot)||planMap(options.historicalPlans?.[raw.date]?.[raw.day])};
       strength.push(workout);
       for(const [name,sets] of actual){
@@ -194,7 +200,7 @@ const JournalAnalytics = (() => {
     strength.sort(sortRecords); cardio.sort(sortRecords);
     for(const sessions of exerciseSessions.values())sessions.sort(sortRecords);
     const dates=[...strength,...cardio].map(s=>s.date).sort();
-    const data={strength,cardio,exerciseSessions,quality,extent:[dates[0],dates.at(-1)],verifiedWeeks:options.verifiedWeeks||{}};
+    const data={customGroups,strength,cardio,exerciseSessions,quality,extent:[dates[0],dates.at(-1)],verifiedWeeks:options.verifiedWeeks||{}};
     data.prs=personalRecords(data.exerciseSessions);
     return data;
   }
@@ -263,12 +269,12 @@ const JournalAnalytics = (() => {
     }
     return events.sort((a,b)=>a.date.localeCompare(b.date)||a.name.localeCompare(b.name)||a.category.localeCompare(b.category));
   }
-  function membership(name){
-    const record=known(name)?mapping[name]:['',''];
+  function membership(name,groups){
+    const record=known(name)?mapping[name]:groups?.get(name)||['',''];
     const [direct,secondary]=record.map(value=>value?value.split('|'):[]);
     return {direct,secondary};
   }
-  function muscles(sessions){
+  function muscles(sessions,groups){
     const totals=new Map();
     function add(name,kind,count,date){
       if(!totals.has(name))totals.set(name,{direct:0,secondary:0,directDates:new Set(),secondaryDates:new Set()});
@@ -276,7 +282,7 @@ const JournalAnalytics = (() => {
       row[kind]+=count; row[kind+'Dates'].add(date);
     }
     for(const session of sessions)for(const [name,sets] of session.actual){
-      const {direct,secondary}=membership(name);
+      const {direct,secondary}=membership(name,groups);
       const d=new Set(direct.flatMap(group=>[group,parents[group]]));
       const s=new Set(secondary.flatMap(group=>[group,parents[group]]));
       for(const group of d)add(group,'direct',sets.length,session.date);
@@ -297,10 +303,10 @@ const JournalAnalytics = (() => {
     return {planned,credit,performed,exercises:plan.size,rows,extras,actual:session.count,
       extraSets:session.count-credit,skipped:rows.filter(row=>!row.actual),ratio:planned?credit/planned:null};
   }
-  function plannedMuscles(plans){
+  function plannedMuscles(plans,customGroups){
     const totals=new Map();
     for(const plan of plans)for(const [exercise,target] of plan){
-      const groups=new Set(membership(exercise).direct.flatMap(group=>[group,parents[group]]));
+      const groups=new Set(membership(exercise,customGroups).direct.flatMap(group=>[group,parents[group]]));
       for(const name of groups)totals.set(name,(totals.get(name)||0)+target);
     }
     return totals;
@@ -363,7 +369,7 @@ const JournalAnalytics = (() => {
       adherence:opportunities.length?matched.length/opportunities.length:null,matched:matched.length,opportunities:opportunities.length,
       missed:opportunities.filter(o=>o.status==='Missed').length,pending:weekly.flatMap(w=>w.opportunities).filter(o=>o.status==='Pending').length,
       extra:sum(weekly.map(w=>w.extras.length)),scheduleVerified:weekly.length>0&&weekly.every(w=>w.verified),
-      muscle:muscles(strength),cardioTotals:cardioStats(cardio)};
+      muscle:muscles(strength,data.customGroups),cardioTotals:cardioStats(cardio)};
   }
   function insights(result){
     const {data,r,weekly,strength,cardioTotals,prs,today}=result,found=[];
@@ -378,11 +384,38 @@ const JournalAnalytics = (() => {
       const isBody=sessions.some(s=>s.sets.some(set=>set.mode==='body'));
       for(const measurement of isBody?['reps']:new Set(sessions.flatMap(s=>s.sets.map(set=>set.unit).filter(Boolean)))){
         const trend=progression(sessions,isBody?'reps':'e1rm',measurement);
+        const recent=trend.points.filter(p=>p.value>0).slice(-config.minimumTrend);
+        if(recent.length===config.minimumTrend&&new Set(recent.map(p=>p.date)).size===recent.length&&
+           Math.max(...recent.map(p=>p.value))<=1.02*Math.min(...recent.map(p=>p.value))){
+          add('plateau','Strength',name+' · possible plateau',
+            (isBody?'Best unweighted reps':'Estimated strength ('+measurement+')')+' stayed within 2% over six comparable sessions. Review the sets before changing your target.',
+            recent,{start:recent[0].date,end:recent.at(-1).date},name);
+          continue;
+        }
         if(trend.change===null||Math.abs(trend.change)+1e-9<config.strengthChange)continue;
         const label=isBody?'best-set reps':'estimated strength ('+measurement+')';
         add(trend.change>0?'strength-up':'strength-down','Strength',name+' performance '+(trend.change>0?'increased':'decreased'),
           label+' changed '+trend.change.toFixed(1)+'% between the first and last three-session medians.',trend,r,name);
       }
+    }
+    // Use only the prescribed work on recorded days. Missing days carry no inferred plan.
+    const covered=strength.filter(s=>s.plan);
+    const skipped=new Map();
+    for(const session of covered)for(const row of planCompletion(session).skipped){
+      if(!skipped.has(row.name))skipped.set(row.name,new Set());
+      skipped.get(row.name).add(session.date);
+    }
+    for(const [name,dates] of skipped)if(dates.size>=2)
+      add('skips','Consistency',name+' · no sets recorded','Planned on '+dates.size+' recorded training days with no sets logged. Check History for omissions.',[...dates]);
+    if(covered.length>=2){
+      const targets=plannedMuscles(covered.map(s=>s.plan),data.customGroups),actual=muscles(covered,data.customGroups);
+      const gaps=[];
+      for(const [name,target] of targets){
+        const count=actual.get(name)?.direct||0;
+        if(priorities.has(name)&&count/target<config.priorityThreshold)gaps.push(name+' '+count+'/'+target);
+      }
+      if(gaps.length)add('balance','Muscles','Priority muscles below 80% of plan',
+        'Direct sets on days with a saved plan · '+gaps.join(' · '),gaps);
     }
     for(const week of weekly.filter(w=>w.full&&w.verified)){
       const period={start:week.start,end:week.end};
@@ -393,7 +426,7 @@ const JournalAnalytics = (() => {
       const planned=sum(totals.map(t=>t.planned)),credit=sum(totals.map(t=>t.credit));
       if(planned&&credit/planned<config.planThreshold)add('below-plan','Consistency','Working-set completion below plan',
         credit+' of '+planned+' planned sets were credited.',{credit,planned},period);
-      const plannedGroups=plannedMuscles(week.opportunities.map(o=>o.plan)),actual=muscles(week.actual);
+      const plannedGroups=plannedMuscles(week.opportunities.map(o=>o.plan),data.customGroups),actual=muscles(week.actual,data.customGroups);
       for(const [name,target] of plannedGroups){
         const count=actual.get(name)?.direct||0;
         if(priorities.has(name)&&count/target<config.priorityThreshold)add('muscle-coverage','Muscles',name+' direct sets below plan',

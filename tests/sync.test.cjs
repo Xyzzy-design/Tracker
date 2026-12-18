@@ -35,6 +35,11 @@ const server={},errors=[];
 const journal='liftlog.v1',queue=journal+'.cloud17',k='w_2026-12-01_Tuesday';
 const record=(notes,n=1)=>({date:'2026-12-01',day:'Tuesday',notes,exercises:[{name:'Leg Press',
  sets:Array.from({length:n},()=>({weight:'45',reps:'10',rir:''}))}]});
+const showHistory=async p=>{
+ await p.evaluate(()=>{tab('history');const m=document.querySelector('#hMonth');m.value='2026-12';m.dispatchEvent(new Event('change'))});
+};
+const status=(p,value)=>p.waitForFunction(([key,badge])=>
+ document.querySelector('[data-key="'+key+'"] .h-state')?.textContent===badge,[k,value]);
 const get=p=>p.evaluate(()=>records());
 const edit=(p,v)=>p.evaluate(([k,v])=>{applyRecord(k,v);return persist()},[k,v]);
 const flush=p=>p.evaluate(()=>flush());
@@ -52,7 +57,7 @@ async function run(){
    const u=new URL(route.request().url()),file=u.pathname.slice(1);
    if(u.host==='www.gstatic.com'&&offlineStart&&file.endsWith('firebase-auth.js')&&!u.search)return route.abort();
    if(u.host==='www.gstatic.com')return route.fulfill({contentType:'text/javascript',body:sdk});
-   if(u.host==='localhost'&&['index.html','analytics.js','analytics-ui.js','analytics.css'].includes(file))
+   if(u.host==='localhost'&&['index.html','analytics.js','analytics-ui.js','history.js','analytics.css'].includes(file))
     return route.fulfill({path:path.join(__dirname,'..',file)});
    return route.abort();
   });
@@ -71,11 +76,14 @@ async function run(){
   const a=await client(),b=await client();await wait(a);await wait(b);
   await edit(a,record('base'));await flush(a);await pull(b);
   assert.deepEqual((await get(b))[k],record('base'));
+  await showHistory(b);await status(b,'Synced');
   await b.context().setOffline(true);await edit(b,record('phone',2));await flush(b);
   assert.equal(JSON.parse(server[k].value).notes,'base');
+  await status(b,'Pending');
   await b.reload();assert.equal((await get(b))[k].notes,'phone');
   await edit(a,record('mac'));await flush(a);
   await b.context().setOffline(false);await wait(b);await flush(b);await pull(a);
+  await showHistory(a);await status(a,'Synced');
   const merged=await get(a);
   assert.equal(merged[k].notes,'phone');
   assert.deepEqual(Object.values(merged).filter(r=>r.record===k).map(r=>r.local.notes).sort(),['mac','phone']);
@@ -89,8 +97,10 @@ async function run(){
   await edit(a,record('retry'));await flush(a);
   assert.equal(JSON.parse(server.custom_theme.value),'mint');
   assert.deepEqual(await a.evaluate(()=>Object.keys(meta.pending)),[k]);
+  await status(a,'Error');
   await a.evaluate(()=>window.failKey=null);await flush(a);
-  await b.evaluate(()=>document.querySelector('#notes').focus());await pull(b);
+  await status(a,'Synced');
+  await b.evaluate(()=>{tab('workout');document.querySelector('#notes').focus()});await pull(b);
   assert.equal((await get(b))[k].notes,'phone');
   await b.evaluate(()=>document.activeElement.blur());
   await b.waitForFunction(k=>records()[k].notes==='retry',k);
@@ -99,6 +109,11 @@ async function run(){
   assert.equal((await get(a)).custom_theme,'mint');
   await a.evaluate(()=>window.signIn({uid:'test'}));await wait(a);
   await a.evaluate(()=>{window.disconnect(Error('offline'));window.dispatchEvent(new Event('online'))});await wait(a);
+  await status(a,'Synced');
+  await a.evaluate(()=>window.signIn(null));await status(a,'Local only');
+  await a.evaluate(()=>window.signIn({uid:'test'}));await wait(a);
+  await a.context().setOffline(true);await status(a,'Checking');
+  await a.context().setOffline(false);await wait(a);await status(a,'Synced');
   const before=await get(a);
   server[k]={encoding:'json-v1',value:'{bad'};
   await pull(a);assert.deepEqual(await get(a),before);
@@ -139,7 +154,9 @@ async function run(){
   const cold=await client({},true);
   await cold.waitForFunction(()=>!initializing&&!initialized);
   await cold.evaluate(()=>window.dispatchEvent(new Event('online')));await wait(cold);
-  await a.evaluate(key=>{window.blockKey=key;document.querySelector('#save').click()},journal);
+  await a.evaluate(key=>window.blockKey=key,journal);
+  await edit(a,record('unsaved'));await status(a,'Unsaved');
+  await a.evaluate(()=>document.querySelector('#save').click());
   assert.match(await a.locator('#status').textContent(),/Could not save/);
   for(const key of [journal,queue]){
    const c=await client({[key]:'unreadable'});

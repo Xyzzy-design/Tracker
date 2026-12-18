@@ -1,4 +1,4 @@
-# V2.0 analytics methodology
+# V2.2 analytics methodology
 
 ## Architecture and storage
 
@@ -47,6 +47,12 @@ Duration uses positive finite recorded seconds. Reports show mean, median, extre
 Cardio includes the existing StairMaster, two Walking and two Running types. Reports show session counts, duration, distribution, weekly and monthly summaries, recorded distances and activity-specific trends. StairMaster level and steps/min are distinct from treadmill speed. Zero incline is valid. Treadmill distance and elevation are not inferred from a speed entry with no verified duration-wide convention. For each compatible activity and unit, pace divides minutes by recorded positive distance. Aggregate pace divides summed eligible minutes by summed eligible distance. Heart rate and RPE remain available as optional trends where recorded.
 
 Insights read the same analytical results. Rules report PRs, changes of at least ±5% with six comparable strength sessions, completed verified schedules, completion below 80% of verified planned sets, priority muscle coverage below 80%, long Tuesday and Friday workouts, shorter sessions with similar set counts, and increased cardio minutes. Long-duration rules require the latest three valid routine durations to have a median at least ten minutes above target. Shorter-duration comparisons require six routine sessions with identical performed exercise, tracking and unit composition across both windows. Median duration must fall at least 10% while median set count stays within 10%. Cardio increases require both 20% and 15 minutes against the preceding equal-length window. Historical plan warnings apply only to completed, fully covered weeks. Overview shows up to five observations. Insights shows all qualifying evidence and links back to the relevant section. Thresholds are centralized in source.
+
+## V2.2 additions
+
+Overview summarizes the last calendar week intersecting the selected period, clipped to the filter boundaries. The completion denominator covers only sessions with usable saved plans. Consistency lists the first observed snapshot per routine and subsequent changes to exercise order, set counts or plan date. Older undated plans remain undated. No missed-day plan is inferred from this timeline.
+
+A possible plateau means six recent comparable session values on six distinct dates, with the highest no more than 2% above the lowest. It is an observation, not a prediction. Repeated omissions require at least two recorded dates with the exercise planned and no credited set. Priority balance compares direct sets across at least two recorded sessions with plan evidence, flagging coverage below 80%. Custom muscle assignments apply across the exercise’s history without changing saved workouts.
 
 ## Verification
 
