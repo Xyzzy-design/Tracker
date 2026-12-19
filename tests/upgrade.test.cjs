@@ -189,7 +189,8 @@ const run=async()=>{
       if(!entry?.[0]||!entry[2]||!entry[3]||(active.includes(name)&&!entry[1].includes('|')))throw Error('Missing instruction for '+name);
     }
     for(const src of ExerciseGuide.assets){
-      const img=new Image();img.src=src;await img.decode();
+      const img=new Image();img.src=src;
+      try{await img.decode()}catch(error){throw new Error('Offline guide '+src+': '+error.message)}
       if(img.naturalWidth!==512)throw Error(src);
     }
   });
@@ -219,8 +220,21 @@ const run=async()=>{
   assert.equal(await row.locator('[data-f=reps]').count(),2);
   assert.equal(await row.locator('[data-f=weight]').first().inputValue(),'');
   await row.locator('summary').click();
-  await row.locator('img').evaluateAll(imgs=>Promise.all(imgs.map(img=>img.decode())));
-  assert.equal(await row.locator('img').count(),2);
+  // Opening <details> can precede Chromium scheduling its lazy image requests.
+  const pictures=row.locator('.instruction img');
+  assert.equal(await pictures.count(),2);
+  for(const picture of await pictures.all()){
+    const src=await picture.getAttribute('src');
+    try{
+      await picture.scrollIntoViewIfNeeded({timeout:5000});
+      await page.waitForFunction(img=>img.complete,await picture.elementHandle(),{timeout:5000});
+      await picture.evaluate(async img=>{
+        if(!img.naturalWidth||!img.naturalHeight)throw Error('Image did not load');
+        await img.decode();
+      });
+      assert(await picture.isVisible(),'Image hidden');
+    }catch(error){throw new Error('Workout instruction '+src+': '+error.message)}
+  }
   assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   if(process.env.GUIDE_PREVIEW)await row.screenshot({path:process.env.GUIDE_PREVIEW});
   await row.locator('[data-f=weight]').first().fill('30');
