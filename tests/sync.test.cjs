@@ -62,9 +62,13 @@ async function run(){
    return route.abort();
   });
   await page.addInitScript(seed=>{
-   for(const [k,v] of Object.entries(seed))localStorage.setItem(k,v);
+   if(localStorage.getItem('liftlog.v1')===null)
+    for(const [k,v] of Object.entries(seed))localStorage.setItem(k,v);
    const set=Storage.prototype.setItem;
    Storage.prototype.setItem=function(k,v){
+    const budget=localStorage.getItem('testLimit');
+    if(budget&&k==='liftlog.v1.cloud17'&&v.length+localStorage.getItem('liftlog.v1').length>+budget)
+     throw new DOMException('Simulated storage limit','QuotaExceededError');
     if(window.blockKey===k)throw new DOMException('Test quota','QuotaExceededError');
     return set.call(this,k,v);
    };
@@ -73,6 +77,28 @@ async function run(){
   return page;
  }
  try{
+  // A V2.2 journal fits, but writing a duplicate of every archive exceeds the limit.
+  const prior={record:'previous',local:'a'.repeat(480000)};
+  const archive={prior,first:{record:'first',local:'b'.repeat(620000)},second:{record:'second',local:'c'.repeat(660000)}};
+  const workout=record('offline workout');
+  const raw=JSON.stringify({archive,sessions:[workout],drafts:{'2026-12-01|Tuesday':workout},cardio:[]});
+  server.archive_prior={value:prior};
+  const large=await client({testLimit:'2500000',[journal]:raw,
+   [queue]:JSON.stringify({uid:'test',base:{archive_prior:prior},pending:{}})});
+  await large.waitForFunction(()=>ready||queueFailed);
+  assert.equal(await large.evaluate(()=>document.querySelector('#cloudDetail').textContent.includes('could not be saved')),false,'Queue should fit without duplicating archives');
+  assert.equal(await large.evaluate(()=>Object.keys(meta.pending).length),4);
+  await large.reload();await wait(large);await flush(large);
+  assert.equal(await large.evaluate(()=>Object.keys(meta.pending).length),0);
+  assert.equal(await large.evaluate(q=>localStorage.getItem(q).length,queue)<10000,true);
+  assert.equal(await large.evaluate(j=>localStorage.getItem(j),journal),raw);
+  for(const name of ['first','second'])assert.deepEqual(JSON.parse(server['archive_'+name].value),archive[name]);
+  assert.deepEqual(JSON.parse(server[k].value),workout);
+  assert.deepEqual(JSON.parse(server['d_2026-12-01%7CTuesday'].value),workout);
+  await large.reload();await wait(large);
+  assert.equal(await large.evaluate(()=>Object.keys(meta.pending).length),0);
+  await large.close();
+  for(const id of Object.keys(server))delete server[id];
   const a=await client(),b=await client();await wait(a);await wait(b);
   await edit(a,record('base'));await flush(a);await pull(b);
   assert.deepEqual((await get(b))[k],record('base'));
