@@ -18,8 +18,8 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps chromium
       - run: node tests/sync.test.cjs
-      - name: Upgrade the V2.1.0 shell with a synthetic journal
+      - name: Upgrade the V2.2.1 shell with a synthetic journal
         run: |
-          git show f6610e9526d687ee82a1a26860ebfe05e2c8b0f2:index.html > "$RUNNER_TEMP/previous.html"
-          git show f6610e9526d687ee82a1a26860ebfe05e2c8b0f2:sw.js > "$RUNNER_TEMP/previous.js"
+          git show 71b06d4b0f97d6965ea03676badfeb1f124435c3:index.html > "$RUNNER_TEMP/previous.html"
+          git show 71b06d4b0f97d6965ea03676badfeb1f124435c3:sw.js > "$RUNNER_TEMP/previous.js"
           node tests/upgrade.test.cjs "$RUNNER_TEMP/previous.html" "$RUNNER_TEMP/previous.js"

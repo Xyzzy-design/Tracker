@@ -1,6 +1,24 @@
-# Exercise Journal V2.2.1
+# Exercise Journal V2.3.1
 
-Personal strength and cardio journal for iPhone and desktop. The ten runtime files are index.html, manifest.json, sw.js, analytics.js, analytics-ui.js, history.js, analytics.css and the three PNG icons. Serve them together over HTTPS at the existing origin and path. No build step is required. See [Analytics](ANALYTICS.md) for calculation rules.
+Personal strength and cardio journal for iPhone and desktop. Publish index.html, manifest.json, sw.js, instructions.js, analytics.js, analytics-ui.js, history.js, analytics.css, the three PNG icons and the entire guides/ directory. Serve them together over HTTPS at the existing origin and path. No build step is required. See [Analytics](ANALYTICS.md) for calculation rules.
+
+## V2.3.1 · Exercise pool expansion
+
+The pool now includes Dumbbell Hammer Curl, Incline Dumbbell Curl, Seated Dumbbell Overhead Triceps Extension, Reverse Pec Deck Fly, Cable Lateral Raise, Assisted Pull-Up, Lying Leg Curl and Machine Abdominal Crunch. Hack Squat is active by default again. The standard Machine Chest Press remains available. The recommended workouts are unchanged.
+
+In More → Exercise Pool, expand an exercise and tap Archive. Choose Archived in the filter to restore it. Archiving hides an exercise from additions and substitutes. Existing workouts and plans keep their exercises. Saved personal archive preferences take precedence over defaults.
+
+For Assisted Pull-Up enter machine assistance in pounds. Strength compares the lowest assistance recorded for matching rep counts and units. CSV exports put assistance in the assistance_lb column.
+
+## V2.3.0 · Instructions and substitutions
+
+Dumbbell Bent-Over Row is a two-arm Back exercise with a default of 3 × 8–12 reps. Record the weight of one dumbbell. The recommended plans have not changed.
+
+Choose Substitute on a workout card. The list prioritizes similar movements, then the same group. Only active exercises outside the workout are offered. The new exercise takes the open set slots and its own rep range. Logged reps and RIR stay with the original movement. Unused weight entries reset. Completed exercises with no open sets stay intact. The pre-swap draft is archived. The selection persists for this workout and leaves My Plans and previous workouts unchanged.
+
+Open Instruction in a workout or the pool for technique and muscle information. All 34 active strength exercises use paired local WebP illustrations. Static holds and carries use a single view. Arm circles, horizontal arm swings and custom exercises have text guidance only. The archived seated dumbbell calf raise labels its machine example. The application caches illustrations for offline use where space allows.
+
+[Exercise data by RepDB (repdb.co)](https://repdb.co/) · [Free tier image license](https://github.com/RepDB/exercise-dataset/blob/main/LICENSE-DATA.md). Images are bundled for in-app use only.
 
 ## History and insights
 
@@ -16,10 +34,10 @@ The local queue now references matching immutable archive entries in the journal
 
 If V2.2.0 blocks the update because the queue cannot be saved, export a full JSON backup first. Once the updated worker is waiting, close all tabs and standalone instances for this site and reopen online. Keep the app installed and preserve site data. Check the version, then Cloud Sync → Check & Sync Now. Confirm pending changes and errors reach zero on both devices.
 
-## Upgrading from V2.2.0
+## Upgrading from V2.2.1
 
 1. Before rollout export a separate JSON backup from each device. Keep the files private. Check pending changes and ensure both devices use the same account. Preserve any outstanding offline edits.
-2. Publish only the runtime files. After saving current edits, accept the update on each device and verify V2.2.1 in the header. Keep the original installation and browser storage. No re-import is needed.
+2. Publish only the runtime files. After saving current edits, accept the update on each device and verify V2.3.1 in the header. Keep the original installation and browser storage. No re-import is needed.
 3. Check History, custom plans, archives, timers and open drafts on both devices. In Cloud Sync check for zero pending changes and a recent successful sync. A server snapshot is required. The timestamp does not certify that another device has uploaded its edits.
 4. For acceptance testing use an isolated Firebase project and synthetic data. Verify both directions between installed iPhone and MacBook, an offline edit and reconnect, concurrent edits, a deletion and restoration, and account boundaries. Check each account can only access its own records. A separate branch alone still targets the configured Firebase project.
 
@@ -38,8 +56,8 @@ Run with Node 22+, Python 3 and Playwright Chromium. CHROME_PATH can select a lo
 ```sh
 node tests/analytics.test.js
 node tests/sync.test.cjs
-git show 0e654b7:index.html > /tmp/previous-journal.html
-git show 0e654b7:sw.js > /tmp/previous-worker.js
+git show 71b06d4:index.html > /tmp/previous-journal.html
+git show 71b06d4:sw.js > /tmp/previous-worker.js
 node tests/upgrade.test.cjs /tmp/previous-journal.html /tmp/previous-worker.js
 ```
 

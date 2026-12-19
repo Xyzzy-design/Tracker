@@ -39,7 +39,7 @@ def historical(data):
     frequency = Counter()
     load_max, estimates, volumes = {}, {}, {}
     plans = []
-    lat_row = {"Chest-Supported Dumbbell Row","Single-Arm Dumbbell Row","Lat Pulldown","Machine Lat Row","Lat Row","Dumbbell Pullover"}
+    lat_row = {"Dumbbell Bent-Over Row","Assisted Pull-Up","Chest-Supported Dumbbell Row","Single-Arm Dumbbell Row","Lat Pulldown","Machine Lat Row","Lat Row","Dumbbell Pullover"}
     direct_lats = 0
     n_sets = n_reps = body = missing = invalid = comparable_loads = 0
     body_names = {"Captain's Chair Knee Raise","Hanging Knee Raise","Hanging Leg Raise","Push-Up","Pull-Up"}

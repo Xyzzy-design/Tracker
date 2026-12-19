@@ -134,7 +134,7 @@ const AnalyticsView = (() => {
       +heading('Recent insights',insightCards(observations.slice(0,A.config.highlights)))+quality(r);
   }
   function setEvidence(set){
-    const load=set.load==null?'':format(set.load,2)+' '+(set.unit||'recorded load')+' × ';
+    const load=set.load==null?'':format(set.load,2)+' '+(set.unit||'recorded load')+(set.mode==='assist'?' assist × ':' × ');
     return load+set.reps+' reps'+(set.rir!=null?' · RIR '+format(set.rir):'');
   }
   function strength(r,state,active){
@@ -142,6 +142,18 @@ const AnalyticsView = (() => {
     if(!names.includes(state.exercise))state.exercise=names.find(n=>r.data.exerciseSessions.has(n))||names[0]||'';
     const all=r.data.exerciseSessions.get(state.exercise)||[];
     const sessions=all.filter(s=>A.inRange(s.date,r.r));
+    if(all.some(s=>s.sets.some(t=>t.mode==='assist'))||(!all.length&&state.exercise==='Assisted Pull-Up')){
+      const selector='<label>Exercise<select data-control="exercise">'+names.map(n=>option(n,n,state.exercise)).join('')+'</select></label>';
+      const entries=sessions.flatMap(s=>s.sets.filter(t=>t.mode==='assist'&&t.unit&&t.load!=null).map(t=>({date:s.date,...t})));
+      const best=new Map();
+      for(const t of entries){
+        const key=t.unit+'-'+t.reps;
+        if(!best.has(key)||t.load<=best.get(key).load)best.set(key,t);
+      }
+      return heading('Exercise progression',selector+noData('Compare the same reps on the same machine at a similar bodyweight. Less assistance means more work.')+
+        (best.size?table(['Reps','Least assistance','Date'],[...best.values()].sort((x,y)=>x.reps-y.reps).map(t=>[t.reps,format(t.load,2)+' '+t.unit,t.date])):noData('No comparable assistance recorded.')))+
+        heading('Recorded sets',table(['Date','Sets'],sessions.slice().reverse().map(s=>[s.date,s.sets.map(setEvidence).join(' / ')])));
+    }
     const isBody=all.some(s=>s.sets.some(t=>t.mode==='body'))||["Captain's Chair Knee Raise",'Hanging Knee Raise'].includes(state.exercise);
     const choices=[...new Set(sessions.flatMap(s=>s.sets.filter(t=>t.mode==='load'&&t.load>0).map(t=>t.unit||'recorded')))].sort();
     if(!choices.includes(state.measurement))state.measurement=choices.find(u=>u!=='recorded')||choices[0]||'recorded';
@@ -249,10 +261,11 @@ const AnalyticsView = (() => {
     const changes=[],last=new Map();
     for(const session of r.strength){
       if(!session.plan)continue;
-      const signature=JSON.stringify([session.effectiveFrom,...session.plan]);
+      const template=session.originalPlan||session.plan;
+      const signature=JSON.stringify([session.effectiveFrom,...template]);
       if(last.get(session.routine)===signature)continue;
       last.set(session.routine,signature);
-      changes.push([session.date,session.routine+(session.effectiveFrom?' · plan dated '+session.effectiveFrom:''),[...session.plan].map(([name,n])=>name+' × '+n).join(' · ')]);
+      changes.push([session.date,session.routine+(session.effectiveFrom?' · plan dated '+session.effectiveFrom:''),[...template].map(([name,n])=>name+' × '+n).join(' · ')]);
     }
     const durRows=r.strength.filter(s=>state.routine==='All'||s.routine===state.routine).map(s=>({date:s.date,value:s.duration===null?null:s.duration/60}));
     const routineRows=['Tuesday','Friday','Sunday'].map(name=>{const v=A.duration(r.strength.filter(s=>s.routine===name));return [name,min(v.mean),v.count,'60 min '+(name==='Sunday'?'reference':'target')]});

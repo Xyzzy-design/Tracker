@@ -57,7 +57,7 @@ async function run(){
    const u=new URL(route.request().url()),file=u.pathname.slice(1);
    if(u.host==='www.gstatic.com'&&offlineStart&&file.endsWith('firebase-auth.js')&&!u.search)return route.abort();
    if(u.host==='www.gstatic.com')return route.fulfill({contentType:'text/javascript',body:sdk});
-   if(u.host==='localhost'&&['index.html','analytics.js','analytics-ui.js','history.js','analytics.css'].includes(file))
+   if(u.host==='localhost'&&['index.html','analytics.js','analytics-ui.js','history.js','instructions.js','analytics.css'].includes(file))
     return route.fulfill({path:path.join(__dirname,'..',file)});
    return route.abort();
   });

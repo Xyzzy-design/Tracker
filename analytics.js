@@ -15,6 +15,14 @@ const JournalAnalytics = (() => {
   const parents = Object.fromEntries(Object.entries(taxonomy).flatMap(([p,children])=>children.map(child=>[child,p])));
   const priorities = new Set(['Chest','Shoulders','Biceps','Triceps','Quadriceps','Hamstrings','Glutes']);
   const mapping = {
+    'Machine Abdominal Crunch':['Abdominals', 'Obliques'],
+    'Lying Leg Curl':['Hamstrings', 'Calves'],
+    'Assisted Pull-Up':['Lats', 'Biceps|Upper/middle back'],
+    'Cable Lateral Raise':['Lateral deltoids', 'Upper/middle back'],
+    'Reverse Pec Deck Fly':['Posterior deltoids', 'Upper/middle back'],
+    'Seated Dumbbell Overhead Triceps Extension':['Triceps', ''],
+    'Incline Dumbbell Curl':['Biceps', ''],
+    'Dumbbell Hammer Curl':['Biceps', ''],
     'Dumbbell Flat Bench Press':['Pectorals','Anterior deltoids|Triceps'],
     'Incline Dumbbell Press':['Pectorals','Anterior deltoids|Triceps'],
     'Machine Chest Press':['Pectorals','Anterior deltoids|Triceps'],
@@ -27,6 +35,7 @@ const JournalAnalytics = (() => {
     'Dumbbell Rear Delt Fly':['Posterior deltoids','Upper/middle back'],
     'Cable Face Pull':['Posterior deltoids|Upper/middle back',''],
     'Machine Lat Row':['Lats','Upper/middle back|Biceps|Posterior deltoids'],
+    'Dumbbell Bent-Over Row':['Lats|Upper/middle back','Biceps|Posterior deltoids'],
     'Lat Row':['Lats','Upper/middle back|Biceps|Posterior deltoids'],
     'Chest-Supported Dumbbell Row':['Lats|Upper/middle back','Posterior deltoids|Biceps'],
     'Single-Arm Dumbbell Row':['Lats|Upper/middle back','Posterior deltoids|Biceps|Obliques'],
@@ -111,6 +120,21 @@ const JournalAnalytics = (() => {
     }
     return map;
   }
+  function sessionPlan(raw){
+    const plan=planMap(raw.planSnapshot);
+    if(!plan)return null;
+    for(const entry of list(raw.exercises)){
+      if(!entry?.substituteFor||!entry.name)continue;
+      const original=canonical(entry.substituteFor),name=canonical(entry.name);
+      const available=plan.get(original)||0,number=entry.spec?.[1];
+      if(!available||!Number.isInteger(number)||number<1)continue;
+      const moved=Math.min(number,available);
+      if(available>moved)plan.set(original,available-moved);
+      else plan.delete(original);
+      plan.set(name,(plan.get(name)||0)+moved);
+    }
+    return plan;
+  }
   function normalize(db,options={}){
     const customGroups=new Map();
     for(const [key,e] of Object.entries(db.custom||{})){
@@ -163,7 +187,7 @@ const JournalAnalytics = (() => {
           }
           const sourceUnit=item.weightUnit??item.unit??entry.weightUnit??entry.unit??raw.weightUnit;
           const stated=unit(sourceUnit);
-          const loadUnit=stated==='lb'||stated==='kg'?stated:sourceUnit==null&&storedMode==='load'?'lb':null;
+          const loadUnit=stated==='lb'||stated==='kg'?stated:sourceUnit==null&&['load','assist'].includes(storedMode)?'lb':null;
           if(load>0&&!loadUnit&&mode!=='body')quality.unknownLoadUnits++;
           sets.push({index,reps,load,unit:loadUnit,mode,unweighted,rir:nonnegative(item.rir)});
         }
@@ -176,7 +200,7 @@ const JournalAnalytics = (() => {
       if(!occurrences.length){quality.invalidStrength++;continue}
       const workout={id,date:raw.date,routine:raw.day,
         effectiveFrom:validDate(raw.planSnapshot?.effectiveFrom)?raw.planSnapshot.effectiveFrom:null,duration:positive(raw.durationSeconds),actual,occurrences,
-        count:sum(occurrences.map(e=>e.sets.length)),plan:planMap(raw.planSnapshot)||planMap(options.historicalPlans?.[raw.date]?.[raw.day])};
+        count:sum(occurrences.map(e=>e.sets.length)),originalPlan:planMap(raw.planSnapshot),plan:sessionPlan(raw)||planMap(options.historicalPlans?.[raw.date]?.[raw.day])};
       strength.push(workout);
       for(const [name,sets] of actual){
         if(!exerciseSessions.has(name))exerciseSessions.set(name,[]);
@@ -462,7 +486,7 @@ const JournalAnalytics = (() => {
     return found;
   }
   return {config,activities,taxonomy,priorities,mapping,canonical,normalize,localDate,validDate,range,addDays,monday,
-    shiftMonths,inRange,estimate,performance,progression,personalRecords,planMap,planCompletion,plannedMuscles,muscles,
+    shiftMonths,inRange,estimate,performance,progression,personalRecords,planMap,sessionPlan,planCompletion,plannedMuscles,muscles,
     duration,cardioStats,report,insights,mean,median,sum};
 })();
 if(typeof module!=='undefined')module.exports=JournalAnalytics;

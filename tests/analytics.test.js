@@ -109,7 +109,7 @@ assert.equal(A.insights(report(data([]),'custom','2026-02-28','2026-02-01','2026
 const source=fs.readFileSync(__dirname+'/../index.html','utf8');
 const catalog=source.match(/const groups19=(\{.*?\});/)[1];
 const active=require('node:vm').runInNewContext('('+catalog+')');
-assert.equal(Object.values(active).flat().length,24);
+assert.equal(Object.values(active).flat().length,34);
 for(const name of Object.values(active).flat())assert.ok(A.mapping[name],'Missing active exercise muscle mapping');
 
 if(benchmark.historical){
@@ -160,3 +160,25 @@ assert(A.insights(customReport).some(i=>i.rule==='skips'));
 assert(A.insights(customReport).some(i=>i.rule==='balance'));
 assert(report(data(mapped.sessions)).data.quality.unknownExercises.has(custom));
 console.log('Analytics benchmarks, insights and boundary tests passed.');
+
+const bentRow='Dumbbell Bent-Over Row';
+const partialSwap=workout('2026-12-18',[
+ exercise('Lat Row',[[100,10]]),
+ {...exercise(bentRow,[[30,9],[30,8]]),spec:[bentRow,2,8,12,'load'],substituteFor:'Lat Row'}
+],'Friday',{planSnapshot:{work:[['Lat Row',3]]}});
+const swapped=report(data([partialSwap]));
+assert.equal(A.planCompletion(swapped.strength[0]).credit,3);
+assert.deepEqual([...swapped.strength[0].originalPlan],[['Lat Row',3]]);
+assert.equal(swapped.muscle.get('Lats').direct,3);
+assert.equal(swapped.muscle.get('Upper/middle back').direct,2);
+assert.equal(swapped.data.exerciseSessions.get(bentRow)[0].sets.length,2);
+assert.equal(swapped.data.exerciseSessions.get('Lat Row')[0].sets.length,1);
+
+const assists=report(data([50,60,20,0].map((lb,i)=>workout('2026-02-0'+(i+1),
+  [exercise('Assisted Pull-Up',[[lb,8]],'assist')]))));
+assert.equal(assists.prs.length,0);
+assert.equal(assists.muscle.get('Lats').direct,4);
+const assistedSessions=assists.data.exerciseSessions.get('Assisted Pull-Up');
+assert.equal(assistedSessions.at(-1).sets[0].load,0);
+assert.equal(A.performance(assistedSessions[0],'e1rm','lb').value,null);
+assert.equal(A.performance(assistedSessions[0],'volume','lb').value,null);

@@ -36,14 +36,14 @@ const JournalHistory=(()=>{
       if(sets.length)actual.set(n,[...(actual.get(n)||[]),...sets]);
       count+=sets.length;
     }
-    return {count,exercises:actual.size,plan:A.planCompletion({actual,count,plan:A.planMap(v.planSnapshot)})};
+    return {count,exercises:actual.size,plan:A.planCompletion({actual,count,plan:A.sessionPlan(v)})};
   }
   function setsTable(v){
     return v.exercises.filter(e=>e.sets.length).map(e=>{
       const timed=e.spec?.[4]==='time';
       const cells=e.sets.map((s,i)=>{
-        const unit=s.weightUnit??s.unit??e.weightUnit??e.unit??v.weightUnit??(e.spec?.[4]==='load'?'lb':'');
-        const weight=s.weight!=null&&s.weight!==''?s.weight+(unit?' '+unit:'')+' × ':'';
+        const unit=s.weightUnit??s.unit??e.weightUnit??e.unit??v.weightUnit??(['assist','load'].includes(e.spec?.[4])?'lb':'');
+        const weight=s.weight!=null&&s.weight!==''?s.weight+(unit?' '+unit:'')+(e.spec?.[4]==='assist'?' assist × ':' × '):'';
         const rir=s.rir!=null&&s.rir!==''?' · '+s.rir+' RIR':'';
         return '<div><small>Set '+(i+1)+'</small>'+esc(weight+(s.reps||'—')+(timed?' sec':'')+rir)+'</div>';
       });
@@ -58,7 +58,8 @@ const JournalHistory=(()=>{
     const warm=(v.warm||[]).filter(w=>w.done||w.actual||w.notes||w.weight)
       .map(w=>[w.spec?.[0],w.actual,w.weight,w.notes].filter(Boolean).join(' · '));
     if(v.warmNote)warm.push(v.warmNote);
-    return (missing?.length?'<p><b>Unrecorded planned sets</b><br>'+missing.join('<br>')+'</p>':'')+
+    const swaps=v.exercises.filter(e=>e.substituteFor).map(e=>esc(display19(e.substituteFor))+' → '+esc(display19(e.name)));
+    return (swaps.length?'<p><b>Substitutions</b><br>'+swaps.join('<br>')+'</p>':'')+(missing?.length?'<p><b>Unrecorded planned sets</b><br>'+missing.join('<br>')+'</p>':'')+
       (extra.length?'<p><b>Extra sets</b><br>'+extra.map(([name,n])=>esc(display19(name))+' · '+n).join('<br>')+'</p>':'')+
       setsTable(v)+(warm.length||v.warmMinutes?'<details><summary>Warm-up '+esc(v.warmMinutes?v.warmMinutes+' min':'')+'</summary>'+warm.map(esc).join('<br>')+'</details>':'');
   }
